@@ -464,8 +464,12 @@ function addAccount( name, password, allowCaseVariations )
 end
 
 
-function getAccount( name, password )
-    local account = findAccountByName( name, false )
+function getAccount( name, password, caseSensitive )
+    if caseSensitive == nil then
+        caseSensitive = true
+    end
+
+    local account = findAccountByName( name, caseSensitive == true )
     if not account then
         return false
     end
