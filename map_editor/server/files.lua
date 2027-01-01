@@ -161,12 +161,13 @@ end
 ---@param Out table
 function _MTAX:NodeText(Node, Indent, Out)
     local Head = Indent .. "<" .. Node.name .. self:AttributeText(Node.attributes)
+    local Text = Node.text:gsub('[&<>"]', ESCAPES)
     if #Node.children == 0 then
-        Out[#Out + 1] = Head .. "/>"
+        Out[#Out + 1] = Head .. (Text == "" and "/>" or ">" .. Text .. "</" .. Node.name .. ">")
         return
     end
 
-    Out[#Out + 1] = Head .. ">"
+    Out[#Out + 1] = Head .. ">" .. Text:match("^%s*(.-)%s*$")
     for _, Child in ipairs(Node.children) do
         self:NodeText(Child, Indent .. "    ", Out)
     end
@@ -208,7 +209,13 @@ end
 ---@param Node table
 ---@return table
 function _MTAX:Capture(Node)
-    local Captured = { name = xmlNodeGetName(Node), attributes = xmlNodeGetAttributes(Node) or {}, children = {} }
+    local Captured = {
+        name = xmlNodeGetName(Node),
+        attributes = xmlNodeGetAttributes(Node) or {},
+        text = xmlNodeGetValue(Node) or "",
+        children = {},
+    }
+
     for _, Child in ipairs(xmlNodeGetChildren(Node) or {}) do
         Captured.children[#Captured.children + 1] = self:Capture(Child)
     end

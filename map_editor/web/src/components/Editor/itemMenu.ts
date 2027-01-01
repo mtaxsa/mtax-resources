@@ -1,7 +1,7 @@
 import { getEditor } from '../../hooks/useEditor';
 import { t } from '../../i18n';
 import { send } from '../../utils/fetchNui';
-import type { ModelKind } from '../types';
+import type { ItemRow, ModelKind } from '../types';
 import { openMenu, type MenuEntry, type MenuItem } from '../ui/Menu';
 import type { Point } from '../ui/Popup';
 import { keysOf, nameOfAction } from './actions';
@@ -18,11 +18,13 @@ export const actionEntry = (id: string, extra: Partial<MenuItem> = {}): MenuItem
   ...extra,
 });
 
-const entriesFor = (kind: string): MenuEntry[] => {
-  const { selection } = getEditor();
-  const lead = selection.item;
+interface Target {
+  lead?: Partial<Pick<ItemRow, 'type' | 'group' | 'locked'>>;
+  items: number;
+}
 
-  if (kind === 'none' && selection.count === 0) {
+const entriesFor = (kind: string, { lead, items }: Target): MenuEntry[] => {
+  if (kind === 'none' && getEditor().selection.count === 0) {
     return [
       actionEntry('paste'),
       '-',
@@ -79,7 +81,7 @@ const entriesFor = (kind: string): MenuEntry[] => {
     actionEntry('sameModel'),
     '-',
     actionEntry('rename'),
-    actionEntry('group', { disabled: selection.items < 2 }),
+    actionEntry('group', { disabled: items < 2 }),
     actionEntry('ungroup', { disabled: !lead?.group }),
     actionEntry('lock', { name: lead?.locked ? t('item.unlock') : t('item.lock') }),
     actionEntry('hide', { name: t('item.hide') }),
@@ -89,5 +91,11 @@ const entriesFor = (kind: string): MenuEntry[] => {
 };
 
 export const openItemMenu = (at: Point, kind: string) => {
-  openMenu(at, entriesFor(kind));
+  const { item, items } = getEditor().selection;
+  openMenu(at, entriesFor(kind, { lead: item, items }));
+};
+
+export const chooseWithMenu = (at: Point, kind: string, ids: number[]) => {
+  send('choose', { ids, mode: 'set' });
+  openMenu(at, entriesFor(kind, { lead: getEditor().items.get(ids[ids.length - 1]), items: ids.length }));
 };

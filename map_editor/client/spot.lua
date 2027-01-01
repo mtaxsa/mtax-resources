@@ -62,10 +62,12 @@ function _MTAX:LeavesAround(From, Reach, Ignored)
         }
     end
 
+    local Interior, Dimension = getElementInterior(localPlayer), getElementDimension(localPlayer)
     for Id, Item in pairs(Scene.List) do
         if self.Trees[Item.model] and Item.type == "removal" then
             Removed[#Removed + 1] = Item
         elseif self.Trees[Item.model] and Item.type == "object" and not Scene.Hidden[Id]
+            and FarView:IsHere(Item, Interior, Dimension)
             and Scene.Elements[Id] ~= Ignored
             and Geometry:Length(Geometry:Minus({ Item.x, Item.y, Item.z }, From)) < Reach
         then

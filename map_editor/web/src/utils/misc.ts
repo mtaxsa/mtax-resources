@@ -10,7 +10,7 @@ export function calm<T extends unknown[]>(run: (...given: T) => void, pace: numb
   let timer = 0;
   let waiting: T | null = null;
 
-  return function call(...given: T) {
+  const call = (...given: T) => {
     waiting = given;
     if (timer) return;
 
@@ -22,6 +22,14 @@ export function calm<T extends unknown[]>(run: (...given: T) => void, pace: numb
       if (waiting) call(...waiting);
     }, pace);
   };
+
+  const cancel = () => {
+    window.clearTimeout(timer);
+    timer = 0;
+    waiting = null;
+  };
+
+  return Object.assign(call, { cancel });
 }
 
 const DOUBLE_TIME = 350;

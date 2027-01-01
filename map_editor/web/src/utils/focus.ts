@@ -35,13 +35,19 @@ export const leaveField = () => {
   if (active instanceof HTMLElement && active !== document.body) active.blur();
 };
 
+export const giveUpField = () => {
+  const active = document.activeElement;
+  if (!isField(active)) return;
+  giveUps.get(active)?.();
+  active.blur();
+};
+
 export const escape = () => {
   const active = document.activeElement;
   const top = getLayers()[getLayers().length - 1];
 
   if (isField(active)) {
-    giveUps.get(active)?.();
-    active.blur();
+    giveUpField();
     if (!top || top.modal) return;
   }
 

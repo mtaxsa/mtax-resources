@@ -1,8 +1,8 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getEditor, useEditor } from '../../hooks/useEditor';
 import { t } from '../../i18n';
 import { send } from '../../utils/fetchNui';
-import { isField } from '../../utils/focus';
+import { giveUpField, isField } from '../../utils/focus';
 import { byName, count } from '../../utils/text';
 import { act, withKeys } from '../Editor/actions';
 import { setAttribute, setFields, startSwapping, toggleFavorite } from '../Editor/changes';
@@ -281,13 +281,17 @@ const shapeOf = ({ count: total, kind, ids, id, item, mixed }: Selection) => {
   return [who, kind, total > 1 && mixed?.type ? 'mixed' : item.type].join('|');
 };
 
-/** Holds the fields still while one of them is being typed in, even if the selection changes. */
 const useSettled = (selection: Selection, container: React.RefObject<HTMLElement>) => {
   const [, setLeft] = useState(0);
   const settled = useRef(selection);
 
   const typing = isField(document.activeElement) && container.current?.contains(document.activeElement);
   if (!typing || shapeOf(selection) === shapeOf(settled.current)) settled.current = selection;
+
+  const isHeld = settled.current !== selection;
+  useEffect(() => {
+    if (isHeld) giveUpField();
+  }, [isHeld]);
 
   const onBlur = () => window.setTimeout(() => setLeft((value) => value + 1), 0);
   return [settled.current, onBlur] as const;

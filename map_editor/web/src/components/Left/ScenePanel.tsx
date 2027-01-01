@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { send } from '../../utils/fetchNui';
 import { isDouble } from '../../utils/misc';
 import { count } from '../../utils/text';
-import { openItemMenu } from '../Editor/itemMenu';
+import { chooseWithMenu, openItemMenu } from '../Editor/itemMenu';
 import { Icon } from '../ui/Icon';
 import { Chip } from '../ui/layout';
 import { ListRow, RowLabel, RowMark } from '../ui/ListRow';
@@ -132,8 +132,9 @@ export const ScenePanel: React.FC = () => {
           else pick(event, row);
         }}
         onMenu={(event) => {
-          if (!isChosen) send('choose', { ids: row.ids, mode: 'set' });
-          openItemMenu({ x: event.clientX, y: event.clientY }, 'item');
+          const at = { x: event.clientX, y: event.clientY };
+          if (isChosen) openItemMenu(at, 'item');
+          else chooseWithMenu(at, 'item', row.ids);
         }}
       >
         {row.kind === 'group' ? (

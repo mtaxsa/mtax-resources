@@ -232,7 +232,12 @@ end
 ---@param Token number
 ---@param Created number
 ---@param Refused number
-function _MTAX:Done(Token, Created, Refused)
+---@param Stale table
+function _MTAX:Done(Token, Created, Refused, Stale)
+    for _, Id in ipairs(Stale) do
+        Scene:Settle(Id)
+    end
+
     Scene:Answered(Token, Created, Refused)
     Page:Changed()
     if Refused > 0 then
@@ -312,8 +317,8 @@ Client.items = function(Rows, Gone)
     Main:Items(Rows, Gone)
 end
 
-Client.done = function(Token, Created, Refused)
-    Main:Done(Token, Created, Refused)
+Client.done = function(Token, Created, Refused, Stale)
+    Main:Done(Token, Created, Refused, Stale)
 end
 
 Client.opened = function()

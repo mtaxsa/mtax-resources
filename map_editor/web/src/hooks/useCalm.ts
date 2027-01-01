@@ -9,5 +9,8 @@ export const useCalm = <T extends unknown[]>(run: (...given: T) => void, pace: n
     latest.current = run;
   });
 
-  return useMemo(() => calm((...given: T) => latest.current(...given), pace), [pace]);
+  const paced = useMemo(() => calm((...given: T) => latest.current(...given), pace), [pace]);
+  useEffect(() => paced.cancel, [paced]);
+
+  return paced;
 };

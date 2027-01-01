@@ -302,12 +302,14 @@ function _MTAX:GatherBoxes(Movers)
     end
 
     local Lead = Movers[#Movers].Start
+    local Interior, Dimension = getElementInterior(localPlayer), getElementDimension(localPlayer)
     for Id, Item in pairs(Scene.List) do
         if #Boxes >= BOX_LIMIT then
             break
         end
 
         if not Moving["i" .. Id] and not Scene.Hidden[Id] and Item.type ~= "removal" and Item.type ~= "blip"
+            and FarView:IsHere(Item, Interior, Dimension)
             and math.abs(Item.x - Lead.x) < BOX_REACH and math.abs(Item.y - Lead.y) < BOX_REACH
             and math.abs(Item.z - Lead.z) < BOX_REACH
         then
@@ -784,7 +786,7 @@ function _MTAX:Update(Pointer, Lift, Milliseconds)
     local Drag = self.Drag
     for Index = #Drag.Movers, 1, -1 do
         if not Scene:IsChosen(Drag.Movers[Index].Subject.key) then
-            table.remove(Drag.Movers, Index)
+            self:PutBack(table.remove(Drag.Movers, Index))
         end
     end
 
@@ -818,14 +820,37 @@ function _MTAX:Update(Pointer, Lift, Milliseconds)
     Drag.Told = self:Tell(Drag)
 end
 
+---@param Mover table
+function _MTAX:Solidify(Mover)
+    local Subject = Mover.Subject
+    local Element = Subject.kind == "item" and Scene:Element(Subject.id)
+    if Element and Types.Turns[Mover.Start.type] then
+        setElementCollisionsEnabled(Element, Mover.Start.attributes.collisions ~= "false")
+    end
+end
+
+--- Undoes what the drag did to one of its items
+---@param Mover table
+function _MTAX:PutBack(Mover)
+    local Subject = Mover.Subject
+    self:Solidify(Mover)
+    Subject.item = Mover.Start
+    if Subject.kind == "item" then
+        return Scene:Settle(Subject.id)
+    end
+
+    if isElement(Subject.ghost) then
+        destroyElement(Subject.ghost)
+    end
+
+    Subject.ghost = nil
+    restoreWorldModel(Mover.Start.model, Scene.RemoveRadius, Mover.Start.x, Mover.Start.y, Mover.Start.z)
+end
+
 ---@param Drag table
 function _MTAX:LetGo(Drag)
     for _, Mover in ipairs(Drag.Movers) do
-        local Subject = Mover.Subject
-        local Element = Subject.kind == "item" and Scene:Element(Subject.id)
-        if Element and Types.Turns[Mover.Start.type] then
-            setElementCollisionsEnabled(Element, Mover.Start.attributes.collisions ~= "false")
-        end
+        self:Solidify(Mover)
     end
 
     self.Drag = nil
@@ -837,20 +862,9 @@ function _MTAX:Cancel()
         return
     end
 
-    self:LetGo(Drag)
+    self.Drag = nil
     for _, Mover in ipairs(Drag.Movers) do
-        local Subject = Mover.Subject
-        Subject.item = Mover.Start
-        if Subject.kind == "item" then
-            Scene:Settle(Subject.id)
-        else
-            if isElement(Subject.ghost) then
-                destroyElement(Subject.ghost)
-            end
-
-            Subject.ghost = nil
-            restoreWorldModel(Mover.Start.model, Scene.RemoveRadius, Mover.Start.x, Mover.Start.y, Mover.Start.z)
-        end
+        self:PutBack(Mover)
     end
 end
 

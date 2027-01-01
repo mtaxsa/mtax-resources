@@ -36,7 +36,7 @@ export const usePageGuards = () => {
       if (key === 's') {
         event.preventDefault();
         field.blur();
-        window.setTimeout(() => runAction('save'), 0);
+        window.setTimeout(() => runAction(event.shiftKey ? 'saveAs' : 'save'), 0);
         return;
       }
 

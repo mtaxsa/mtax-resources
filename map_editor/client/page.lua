@@ -1,7 +1,5 @@
 ---@alias Element userdata
 
-local INSPECT_LIMIT = 500
-
 local CALLBACKS = {
     layout = "LayoutCallback",
     scale = "ScaleCallback",
@@ -145,11 +143,7 @@ end
 function _MTAX:SharedValues(Subjects)
     local Lead, Mixed = Subjects[#Subjects].item, {}
     local Keys = { "interior", "dimension", "locked", "group", "model", "type" }
-    for Index, Subject in ipairs(Subjects) do
-        if Index > INSPECT_LIMIT then
-            break
-        end
-
+    for _, Subject in ipairs(Subjects) do
         for _, Key in ipairs(Keys) do
             if Subject.item[Key] ~= Lead[Key] then
                 Mixed[Key] = true

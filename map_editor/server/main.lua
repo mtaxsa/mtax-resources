@@ -170,11 +170,16 @@ function _MTAX:SendItems(Player, List)
 end
 
 ---@param Ids table
-function _MTAX:PublishChanges(Ids)
+---@param Player? Element
+function _MTAX:PublishChanges(Ids, Player)
     local Rows, Gone = {}, {}
     local function Flush()
         if #Rows + #Gone > 0 then
-            self:Broadcast("items", Rows, Gone)
+            if Player then
+                Client.items(false, Player, Rows, Gone)
+            else
+                self:Broadcast("items", Rows, Gone)
+            end
         end
 
         Rows, Gone = {}, {}
@@ -291,8 +296,9 @@ end
 ---@param Changes table
 ---@param Merge boolean
 ---@param Refused number
-function _MTAX:Perform(Player, Token, Changes, Merge, Refused)
-    local Steps, Created, Ids = {}, {}, {}
+---@param Stale table
+function _MTAX:Perform(Player, Token, Changes, Merge, Refused, Stale)
+    local Steps, Created, Ids, Rebuilt = {}, {}, {}, {}
     for _, Change in ipairs(Changes) do
         local Before = Items.List[Change.id]
         if Items:Put(Change.id, Change.value) then
@@ -303,6 +309,9 @@ function _MTAX:Perform(Player, Token, Changes, Merge, Refused)
             end
         else
             Refused = Refused + 1
+            if Before then
+                Rebuilt[#Rebuilt + 1] = Change.id
+            end
         end
     end
 
@@ -337,7 +346,10 @@ function _MTAX:Perform(Player, Token, Changes, Merge, Refused)
         self:PublishState()
     end
 
-    Client.done(false, Player, Token, Created, Refused)
+    self:PublishChanges(Rebuilt)
+    self:PublishChanges(Stale, Player)
+    table.move(Rebuilt, 1, #Rebuilt, #Stale + 1, Stale)
+    Client.done(false, Player, Token, Created, Refused, Stale)
 end
 
 --- Requests
@@ -348,10 +360,10 @@ end
 ---@param Merge boolean
 function _MTAX:ApplyRequest(Player, Token, Operations, Merge)
     if type(Operations) ~= "table" or #Operations > Config.BatchLimit then
-        return Client.done(false, Player, Token, {}, 1)
+        return Client.done(false, Player, Token, {}, 1, {})
     end
 
-    local Changes, Invalid = {}, 0
+    local Changes, Invalid, Stale = {}, 0, {}
     for _, Operation in ipairs(Operations) do
         local Change
         if type(Operation) == "table" and Operation.op == "create" then
@@ -387,14 +399,13 @@ function _MTAX:ApplyRequest(Player, Token, Operations, Merge)
             Changes[#Changes + 1] = Change
         else
             Invalid = Invalid + 1
+            if type(Operation) == "table" and Operation.op == "update" and Items.List[Operation.id] then
+                Stale[#Stale + 1] = Operation.id
+            end
         end
     end
 
-    if #Changes == 0 then
-        return Client.done(false, Player, Token, {}, Invalid)
-    end
-
-    self:Perform(Player, Token, Changes, Merge == true, Invalid)
+    self:Perform(Player, Token, Changes, Merge == true, Invalid, Stale)
 end
 
 ---@param Player Element
@@ -493,6 +504,7 @@ function _MTAX:OpenRequest(Player, Name)
 
     self:ForgetHistory()
     self.MapName = Name ~= Files.Autosave and Name or ""
+    self.Unsaved = Name == Files.Autosave
     self:PublishAll()
     self:PublishState()
     self:PublishMaps()
