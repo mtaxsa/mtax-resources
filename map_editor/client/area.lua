@@ -36,9 +36,11 @@ end
 ---@return table
 function _MTAX:OwnEntries()
     local List = {}
+    local Interior, Dimension = getElementInterior(localPlayer), getElementDimension(localPlayer)
     for Id in pairs(Scene.List) do
         local Item = Scene:ItemOf(Id)
         if Item.type ~= "removal" and not Scene.Hidden[Id] and not Item.locked
+            and FarView:IsHere(Item, Interior, Dimension)
             and getScreenFromWorldPosition(Item.x, Item.y, Item.z, EDGE)
         then
             local Middle = Scene:IsMarked(Item) and { Item.x, Item.y, Item.z }

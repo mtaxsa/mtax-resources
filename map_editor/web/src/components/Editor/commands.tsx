@@ -98,7 +98,7 @@ export const guarded = (title: string, then: () => void) => {
         primary: true,
         run: () => {
           afterSave = then;
-          save();
+          window.setTimeout(save, 0);
         },
       },
     ]

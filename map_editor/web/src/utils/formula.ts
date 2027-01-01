@@ -26,7 +26,7 @@ export const calculate = (text: string): number | null => {
       return source[at++] === ')' ? value : NaN;
     }
 
-    const found = /^\d*\.?\d+|^\d+\.?/.exec(source.slice(at));
+    const found = /^(?:\d+\.?\d*|\.\d+)/.exec(source.slice(at));
     if (!found) return NaN;
 
     at += found[0].length;

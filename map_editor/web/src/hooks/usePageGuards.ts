@@ -26,7 +26,7 @@ export const usePageGuards = () => {
       if (event.repeat || pressed.has(event.key)) return;
 
       pressed.add(event.key);
-      if (status === 'edit') send('functionKey', { chord: chordOf(event) });
+      if (status === 'edit' || status === 'sight') send('functionKey', { chord: chordOf(event) });
     };
 
     const fieldKey = (event: KeyboardEvent, field: HTMLInputElement) => {

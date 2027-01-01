@@ -290,8 +290,9 @@ end
 ---@param Token number
 ---@param Changes table
 ---@param Merge boolean
-function _MTAX:Perform(Player, Token, Changes, Merge)
-    local Steps, Created, Ids, Refused = {}, {}, {}, 0
+---@param Refused number
+function _MTAX:Perform(Player, Token, Changes, Merge, Refused)
+    local Steps, Created, Ids = {}, {}, {}
     for _, Change in ipairs(Changes) do
         local Before = Items.List[Change.id]
         if Items:Put(Change.id, Change.value) then
@@ -393,7 +394,7 @@ function _MTAX:ApplyRequest(Player, Token, Operations, Merge)
         return Client.done(false, Player, Token, {}, Invalid)
     end
 
-    self:Perform(Player, Token, Changes, Merge == true)
+    self:Perform(Player, Token, Changes, Merge == true, Invalid)
 end
 
 ---@param Player Element

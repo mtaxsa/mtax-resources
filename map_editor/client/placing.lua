@@ -23,7 +23,7 @@ end
 
 ---@param Hold table
 function _MTAX:FinishGhosts(Hold)
-    for _, Ghost in ipairs(Hold.Ghosts) do
+    for _, Ghost in pairs(Hold.Ghosts) do
         if isElement(Ghost) then
             destroyElement(Ghost)
         end

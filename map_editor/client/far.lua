@@ -11,6 +11,7 @@ local KEPT = {
     vehicle = { From = 200, Room = 56 },
     ped = { From = 200, Room = 100 },
 }
+local ANY_INTERIOR = 13
 local EVERY_DIMENSION = { [-1] = true, [65535] = true }
 
 local _MTAX = {}
@@ -164,7 +165,12 @@ end
 ---@param Dimension number
 ---@return any
 function _MTAX:IsHere(Item, Interior, Dimension)
-    return Item.interior == Interior and (Item.dimension == Dimension or EVERY_DIMENSION[Item.dimension])
+    if Item.type == "removal" then
+        return true
+    end
+
+    return (Item.type == "water" or Item.interior == Interior or Item.interior == ANY_INTERIOR)
+        and (Item.dimension == Dimension or EVERY_DIMENSION[Item.dimension])
 end
 
 function _MTAX:Survey()

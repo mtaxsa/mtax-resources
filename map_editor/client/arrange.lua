@@ -5,7 +5,6 @@ local DROP_RANGE = 1000
 local COPY_ABOVE, SCATTER_ABOVE = 3, 40
 local REVIEW_LIMIT = 200
 local CLEAR_LIMIT = 2000
-local SAME_PLACE, SAME_TURN = 0.01, 0.1
 local WIDE_REMOVAL = 20
 local CROWD_CELL, CROWD_LIMIT = 100, 600
 
@@ -217,11 +216,13 @@ function _MTAX:Reset(What)
             Item.rx, Item.ry, Item.rz = 0, 0, 0
         elseif What == "level" then
             Item.rx, Item.ry = 0, 0
-        elseif Item.type == "object" then
+        else
             Item.sx, Item.sy, Item.sz = 1, 1, 1
         end
 
-        Changed[#Changed + 1] = { subject = Subject, item = Item }
+        if What ~= "size" or Item.type == "object" then
+            Changed[#Changed + 1] = { subject = Subject, item = Item }
+        end
     end
 
     return self:Commit(Changed)
@@ -378,6 +379,11 @@ function _MTAX:Circle(Data)
         return false, Language.Text.ChooseRepeat
     end
 
+    local Total = (Data.count - 1) * #List
+    if Total > COPY_LIMIT then
+        return false, Language.Text.TooManyCopies:format(Total, COPY_LIMIT)
+    end
+
     local Lead = Scene:Leading().item
     local Middle = { Lead.x, Lead.y + Data.radius, Lead.z }
     for Index = 1, Data.count - 1 do
@@ -464,6 +470,30 @@ function _MTAX:Describe(Item)
     return Item.name ~= "" and Item.name or Scene:ItemLabel(Item)
 end
 
+--- Two items with the same key are copies of each other in the same place
+---@param Item table
+---@return string
+function _MTAX:DoubleKey(Item)
+    local Parts = {
+        ("%s:%d:%d:%d"):format(Item.type, Item.model or 0, Item.interior, Item.dimension),
+        ("%.2f:%.2f:%.2f"):format(Item.x, Item.y, Item.z),
+        ("%.1f:%.1f:%.1f"):format(Item.rx, Item.ry, Item.rz),
+        ("%.2f:%.2f:%.2f"):format(Item.sx, Item.sy, Item.sz),
+    }
+
+    for _, Point in ipairs(Item.points or {}) do
+        Parts[#Parts + 1] = ("%.2f:%.2f:%.2f"):format(Point[1], Point[2], Point[3])
+    end
+
+    local Extras = {}
+    for Key, Value in pairs(Item.attributes) do
+        Extras[#Extras + 1] = ("%s=%q"):format(Key, tostring(Value))
+    end
+
+    table.sort(Extras)
+    return table.concat(Parts, "|") .. "|" .. table.concat(Extras, "|")
+end
+
 ---@return table
 function _MTAX:Review()
     local Issues, Places, Crowds, Total = {}, {}, {}, 0
@@ -487,18 +517,12 @@ function _MTAX:Review()
                 Add("wide", Item, Language.Text.WideRemoval:format(Item.radius))
             end
         else
-            local Key = ("%s:%d:%.2f:%.2f:%.2f:%d:%d"):format(
-                Item.type, Item.model or 0, Item.x, Item.y, Item.z, Item.interior, Item.dimension
-            )
-
-            local First = Places[Key] and Scene.List[Places[Key]]
-            if First and math.abs(First.rx - Item.rx) < SAME_TURN and math.abs(First.ry - Item.ry) < SAME_TURN
-                and math.abs(First.rz - Item.rz) < SAME_TURN and math.abs(First.sx - Item.sx) < SAME_PLACE
-            then
+            local Key = self:DoubleKey(Item)
+            if Places[Key] then
                 Add("double", Item, Language.Text.Double)
-            else
-                Places[Key] = Places[Key] or Id
             end
+
+            Places[Key] = true
 
             if Item.z < -100 then
                 Add("deep", Item, Language.Text.TooDeep:format(Item.z))
@@ -533,11 +557,7 @@ function _MTAX:Doubles()
     for _, Id in ipairs(Ids) do
         local Item = Scene.List[Id]
         if Item.type ~= "removal" then
-            local Key = ("%s:%d:%.2f:%.2f:%.2f:%d:%d:%.1f:%.1f:%.1f:%.2f"):format(
-                Item.type, Item.model or 0, Item.x, Item.y, Item.z, Item.interior, Item.dimension, Item.rx,
-                Item.ry, Item.rz, Item.sx
-            )
-
+            local Key = self:DoubleKey(Item)
             if Places[Key] then
                 Operations[#Operations + 1] = { op = "delete", id = Id }
             end

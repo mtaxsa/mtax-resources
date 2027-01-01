@@ -289,6 +289,7 @@ end
 ---@return number
 function _MTAX:PickLoose(From, Way, Limit, Unit)
     local Best, Found = Limit, nil
+    local Interior, Dimension = getElementInterior(localPlayer), getElementDimension(localPlayer)
     for Id, Item in pairs(self.List) do
         if not self.Hidden[Id] and not MARKED[Item.type] and Item.type ~= "removal"
             and (
@@ -296,6 +297,7 @@ function _MTAX:PickLoose(From, Way, Limit, Unit)
                 or Item.attributes.collisions == "false"
                 or Item.type == "object" and Bare:Has(Item.model)
             )
+            and FarView:IsHere(Item, Interior, Dimension)
         then
             local Distance = self:LooseDistance(Item, self.Elements[Id], From, Way, Best, Unit)
             if Distance and Distance < Best then
@@ -313,9 +315,10 @@ end
 ---@return table|nil
 function _MTAX:MarkAt(MouseX, MouseY, Unit)
     local Best, Found = MARK_REACH * Unit, nil
+    local Interior, Dimension = getElementInterior(localPlayer), getElementDimension(localPlayer)
     for Id in pairs(self.List) do
         local Item = self:ItemOf(Id)
-        if MARKED[Item.type] and not self.Hidden[Id] then
+        if MARKED[Item.type] and not self.Hidden[Id] and FarView:IsHere(Item, Interior, Dimension) then
             local X, Y = getScreenFromWorldPosition(Item.x, Item.y, Item.z)
             if X then
                 local Distance = math.sqrt((X - MouseX) ^ 2 + (Y - MouseY) ^ 2)
@@ -555,13 +558,20 @@ end
 ---@param Operations table
 ---@param Options? table
 function _MTAX:Send(Operations, Options)
+    local Batch = {
+        Options = Options or {},
+        Left = math.ceil(#Operations / Config.BatchLimit),
+        Created = {},
+        Refused = 0,
+    }
+
     for First = 1, #Operations, Config.BatchLimit do
         local Last = math.min(#Operations, First + Config.BatchLimit - 1)
         self.Token = self.Token + 1
-        self.Waiting[self.Token] = Last == #Operations and Options or {}
+        self.Waiting[self.Token] = Batch
         Server.request(
             false, "apply", self.Token, table.move(Operations, First, Last, 1, {}),
-            self.Waiting[self.Token].Merge == true
+            Last == #Operations and Batch.Options.Merge == true
         )
     end
 end
@@ -579,21 +589,29 @@ end
 ---@param Created number
 ---@param Refused number
 function _MTAX:Answered(Number, Created, Refused)
-    local Options = self.Waiting[Number]
+    local Batch = self.Waiting[Number]
     self.Waiting[Number] = nil
-    if not Options then
+    if not Batch then
         return
     end
 
+    table.move(Created, 1, #Created, #Batch.Created + 1, Batch.Created)
+    Batch.Refused = Batch.Refused + Refused
+    Batch.Left = Batch.Left - 1
+    if Batch.Left > 0 then
+        return
+    end
+
+    local Options = Batch.Options
     self:DropGhosts(Options.Ghosts)
-    if Refused > 0 then
+    if Batch.Refused > 0 then
         for _, Item in ipairs(Options.Returns or {}) do
             restoreWorldModel(Item.model, REMOVE_RADIUS, Item.x, Item.y, Item.z)
         end
     end
 
     local Ids = {}
-    for _, Id in ipairs(Created) do
+    for _, Id in ipairs(Batch.Created) do
         if self.List[Id] and self.List[Id].type ~= "removal" then
             Ids[#Ids + 1] = Id
         end
@@ -609,8 +627,8 @@ function _MTAX:Answered(Number, Created, Refused)
 end
 
 function _MTAX:Abandon()
-    for _, Options in pairs(self.Waiting) do
-        self:DropGhosts(Options.Ghosts)
+    for _, Batch in pairs(self.Waiting) do
+        self:DropGhosts(Batch.Options.Ghosts)
     end
 
     self.Waiting = {}

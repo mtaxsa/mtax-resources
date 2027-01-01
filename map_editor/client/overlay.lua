@@ -60,8 +60,9 @@ function _MTAX:DrawNote(Text, X, Y)
 end
 
 function _MTAX:DrawMarks()
+    local Interior, Dimension = getElementInterior(localPlayer), getElementDimension(localPlayer)
     for Id, Base in pairs(Scene.List) do
-        if Scene:IsMarked(Base) and not Scene.Hidden[Id] then
+        if Scene:IsMarked(Base) and not Scene.Hidden[Id] and FarView:IsHere(Base, Interior, Dimension) then
             local Item = Scene:ItemOf(Id)
             local X, Y, Depth = getScreenFromWorldPosition(Item.x, Item.y, Item.z)
             if X and Depth < MARK_RANGE then
@@ -86,12 +87,13 @@ end
 function _MTAX:DrawNearBoxes(Now)
     if Now - self.NearAt > 500 then
         self.NearAt, self.NearBoxes = Now, {}
+        local Interior, Dimension = getElementInterior(localPlayer), getElementDimension(localPlayer)
         for Id, Item in pairs(Scene.List) do
             if #self.NearBoxes >= BOXES_LIMIT then
                 break
             end
 
-            if not Scene.Hidden[Id]
+            if not Scene.Hidden[Id] and FarView:IsHere(Item, Interior, Dimension)
                 and getDistanceBetweenPoints3D(Item.x, Item.y, Item.z, Camera.X, Camera.Y, Camera.Z) < BOXES_NEAR
             then
                 self.NearBoxes[#self.NearBoxes + 1] = Id

@@ -93,8 +93,13 @@ export const buildCatalog = (kind: ModelKind, payload: CatalogPayload = {}): Cat
   return { list, byId, folders: foldersOf(kind, list) };
 };
 
+const aliasesOf = (word: string, code: string) => {
+  const words = SEARCH_WORDS[code];
+  return Object.prototype.hasOwnProperty.call(words, word) ? words[word] : '';
+};
+
 const singular = (word: string, code: string) => {
-  if (SEARCH_WORDS[code][word]) return word;
+  if (aliasesOf(word, code)) return word;
   if (code === 'pt-BR' && word.endsWith('oes')) return `${word.slice(0, -3)}ao`;
   return word.endsWith('s') ? word.slice(0, -1) : word;
 };
@@ -117,7 +122,7 @@ export const searchModels = (list: ModelEntry[], query: string): ModelEntry[] =>
   const words = plain(query)
     .split(/\s+/)
     .filter((word) => word && !SMALL_WORDS[code].test(word))
-    .map((word) => ({ word, others: (SEARCH_WORDS[code][singular(word, code)] ?? '').split(' ').filter(Boolean) }));
+    .map((word) => ({ word, others: aliasesOf(singular(word, code), code).split(' ').filter(Boolean) }));
 
   if (words.length === 0) return list;
 

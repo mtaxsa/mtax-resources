@@ -407,7 +407,7 @@ function _MTAX:NumbersOf(Data)
                 Item.sx, Item.sy, Item.sz = Base.sx * Factor, Base.sy * Factor, Base.sz * Factor
             end
 
-            if Item.type == "marker" then
+            if Item.type == "marker" and Data.key:sub(1, 1) == "s" then
                 Item.sx, Item.sy, Item.sz = Item[Data.key], Item[Data.key], Item[Data.key]
             end
 
